@@ -7,8 +7,25 @@
 using namespace std;
 
 void get_URL(const string &host, const string &path) {
+    
     // Your code here.
+    TCPSocket client;
+    Address server_addr(host, "http");
+    client.connect(server_addr);
 
+    //构建http请求
+    std::string request = "GET " + path + " HTTP/1.1\r\n";
+    request += "Host: " + host + "\r\n";
+    request += "Connection: close\r\n";
+    request += "\r\n";  // 请求头结束标志
+
+    client.write(request);
+    
+    std::string buffer;
+    while(!client.eof()){
+        client.read(buffer);
+        cout << buffer;
+    }
     // You will need to connect to the "http" service on
     // the computer whose name is in the "host" string,
     // then request the URL path given in the "path" string.
@@ -17,8 +34,8 @@ void get_URL(const string &host, const string &path) {
     // (not just one call to read() -- everything) until you reach
     // the "eof" (end of file).
 
-    cerr << "Function called: get_URL(" << host << ", " << path << ").\n";
-    cerr << "Warning: get_URL() has not been implemented yet.\n";
+    //cerr << "Function called: get_URL(" << host << ", " << path << ").\n";
+    //cerr << "Warning: get_URL() has not been implemented yet.\n";
 }
 
 int main(int argc, char *argv[]) {
