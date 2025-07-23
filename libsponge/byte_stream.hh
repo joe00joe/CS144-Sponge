@@ -2,6 +2,7 @@
 #define SPONGE_LIBSPONGE_BYTE_STREAM_HH
 
 #include <string>
+#include <vector>
 
 //! \brief An in-order byte stream.
 
@@ -11,7 +12,14 @@
 class ByteStream {
   private:
     // Your code here -- add private members as necessary.
-
+    std::vector<char> buffer_;  // 存储队列元素的缓冲区
+    size_t head_;               // 队头指针，指向第一个有效元素
+    size_t tail_;               // 队尾指针，指向最后一个有效元素的下一个位置
+    size_t count_;              // 当前元素数量
+    const size_t capacity_;     // 队列最大容量
+    bool input_ended_;
+    size_t bytes_written_;
+    size_t bytes_read_;
     // Hint: This doesn't need to be a sophisticated data structure at
     // all, but if any of your tests are taking longer than a second,
     // that's a sign that you probably want to keep exploring
