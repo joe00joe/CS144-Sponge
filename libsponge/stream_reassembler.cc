@@ -88,6 +88,6 @@ size_t StreamReassembler::unassembled_bytes() const { return _unassembled_bytes;
 
 bool StreamReassembler::empty() const { return _unassembled_bytes == 0; }
 
-size_t StreamReassembler::first_unassembled(){ return _output.bytes_read() + _output.buffer_size();}
+size_t StreamReassembler::first_unassembled() const { return _output.bytes_read() + _output.buffer_size();}
 
-size_t StreamReassembler::first_unacceptable(){ return  _output.bytes_read() + _capacity;}
+size_t StreamReassembler::first_unacceptable() const { return  _output.bytes_read() + _capacity;}
