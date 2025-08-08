@@ -1,4 +1,4 @@
-#include "tcp_sender.hh"
+ #include "tcp_sender.hh"
 
 #include "tcp_config.hh"
 
@@ -20,19 +20,133 @@ using namespace std;
 TCPSender::TCPSender(const size_t capacity, const uint16_t retx_timeout, const std::optional<WrappingInt32> fixed_isn)
     : _isn(fixed_isn.value_or(WrappingInt32{random_device()()}))
     , _initial_retransmission_timeout{retx_timeout}
-    , _stream(capacity) {}
+    , _stream(capacity) {
+        _retransmission_timeout = _initial_retransmission_timeout;
+    }
 
-uint64_t TCPSender::bytes_in_flight() const { return {}; }
+uint64_t TCPSender::bytes_in_flight() const { return _bytes_in_flight; }
 
-void TCPSender::fill_window() {}
+void TCPSender::fill_window() {
+    TCPSegment segment;
+    TCPHeader & header = segment.header();
+    Buffer & payload  = segment.payload();
+    if(_next_seqno == 0){
+        header.syn = true;
+        header.seqno = _isn;
+        _segments_out.push(segment);
+        _flighting_segs.push_back({_next_seqno, segment});
+        _retransmission_timer.start(_retransmission_timeout);
+        _next_seqno  = 1;
+        _bytes_in_flight = 1;
+        
+    }else{
+        if(_next_seqno > _bytes_in_flight){
+            size_t bytes_read = std::min(_window_size - _bytes_in_flight, TCPConfig::MAX_PAYLOAD_SIZE);
+            string data = stream_in().read(bytes_read);
+            payload = std::move(data);
+            header.seqno = wrap(_next_seqno, _isn);
+            if(stream_in().eof() && _next_seqno  < stream_in().bytes_written() + 2){
+                if(payload.size() + 1 <=  _window_size - _bytes_in_flight){
+                    header.fin = true;
+                }
+                
+            }
+            if(payload.size() != 0 || header.fin) { 
+                _segments_out.push(segment);
+                _flighting_segs.push_back({_next_seqno, segment});
+                if(!_retransmission_timer.started()){
+                    _retransmission_timer.start(_retransmission_timeout);
+                }
+            }
+            size_t len = segment.length_in_sequence_space();
+            _next_seqno += len;
+            _bytes_in_flight += len;
+           
+        }
+    }
+    
+}
 
 //! \param ackno The remote receiver's ackno (acknowledgment number)
 //! \param window_size The remote receiver's advertised window size
-void TCPSender::ack_received(const WrappingInt32 ackno, const uint16_t window_size) { DUMMY_CODE(ackno, window_size); }
+void TCPSender::ack_received(const WrappingInt32 ackno, const uint16_t window_size) {
+    uint64_t absolute_ackno = unwrap(ackno, _isn, _next_seqno - _bytes_in_flight);
+    if(absolute_ackno < _next_seqno - _bytes_in_flight || absolute_ackno > _next_seqno) return;
+    uint16_t wnd = window_size != 0 ? window_size : 1;
+    _window_size = wnd;
+    // if(absolute_ackno == 1){
+    //     _window_size = wnd;
+    //     _bytes_in_flight -= 1;
+    //     return;
+    // }
+    // if(absolute_ackno <= _next_seqno - _bytes_in_flight || absolute_ackno > _next_seqno) return;
+    // size_t size_ack = 0;
+    // if(stream_in().eof()){
+    //     uint64_t seqno_fin_ack = stream_in().bytes_written() + 2;
+    //     if(absolute_ackno  == seqno_fin_ack) size_ack += 1;
+    // }
+    size_t size_ack = 0;
+    auto it = _flighting_segs.begin();
+    while(it != _flighting_segs.end()){
+       uint64_t seqno = it->absolute_seqno;
+       uint64_t size = it->seg.length_in_sequence_space();
+       if( seqno + size > absolute_ackno) break;
+       size_ack += size;
+       it = _flighting_segs.erase(it);
+
+    }
+   
+    //_window_size = wnd;
+    _bytes_in_flight -= size_ack;
+    _retransmission_timeout = _initial_retransmission_timeout;
+    _consecutive_retransmissions = 0;
+    if(!_flighting_segs.empty()){
+        _retransmission_timer.start(_retransmission_timeout);
+    }else{
+        _retransmission_timer.stop();
+    }
+    
+}
 
 //! \param[in] ms_since_last_tick the number of milliseconds since the last call to this method
-void TCPSender::tick(const size_t ms_since_last_tick) { DUMMY_CODE(ms_since_last_tick); }
+void TCPSender::tick(const size_t ms_since_last_tick) { 
+    if(_retransmission_timer.started()){
+        _retransmission_timer.decrease_time(ms_since_last_tick);
+        if(_retransmission_timer.expired()){
+            auto front_seg = _flighting_segs.front().seg;
+            _segments_out.push(front_seg);
+            _consecutive_retransmissions += 1;
+            _retransmission_timeout *= 2 ;
+            _retransmission_timer.start(_retransmission_timeout);
+        }
+    }
+ }
 
-unsigned int TCPSender::consecutive_retransmissions() const { return {}; }
+unsigned int TCPSender::consecutive_retransmissions() const { return _consecutive_retransmissions; }
 
-void TCPSender::send_empty_segment() {}
+void TCPSender::send_empty_segment() {
+    
+}
+
+
+void Timer::decrease_time(const size_t ms_since_last_tick){
+    if(!_started) return;
+    if(_remaine_time <= ms_since_last_tick){
+        _remaine_time = 0;
+    }else{
+        _remaine_time -= ms_since_last_tick;
+    }
+    
+}
+
+void Timer::start(size_t timeout_ms){
+    _started = true;
+    _remaine_time = timeout_ms;
+}
+
+void Timer::stop(){
+    _started = false;
+}
+
+bool Timer::started(){ return _started;}
+bool Timer::expired(){ return _started && _remaine_time == 0;}

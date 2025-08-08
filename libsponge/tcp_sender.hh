@@ -8,6 +8,27 @@
 
 #include <functional>
 #include <queue>
+#include <vector>
+
+class Timer {
+   private:
+      size_t _remaine_time;
+      bool _started;
+   public:    
+     void start(size_t timeout_ms);
+     void stop();
+     void decrease_time( const size_t ms_since_last_tick);
+     bool started();
+     bool expired();
+     
+};
+
+
+struct flighting_seg
+{
+  uint64_t absolute_seqno;
+  TCPSegment seg;
+};
 
 //! \brief The "sender" part of a TCP implementation.
 
@@ -31,6 +52,21 @@ class TCPSender {
 
     //! the (absolute) sequence number for the next byte to be sent
     uint64_t _next_seqno{0};
+
+    Timer _retransmission_timer{};
+
+    unsigned int _retransmission_timeout{0};
+    
+    unsigned int _consecutive_retransmissions{0};
+
+    std::vector<flighting_seg> _flighting_segs{};
+    
+    size_t  _bytes_in_flight{0};
+    
+
+    uint64_t _window_size{1};
+    
+    
 
   public:
     //! Initialize a TCPSender
@@ -88,5 +124,7 @@ class TCPSender {
     WrappingInt32 next_seqno() const { return wrap(_next_seqno, _isn); }
     //!@}
 };
+
+
 
 #endif  // SPONGE_LIBSPONGE_TCP_SENDER_HH
