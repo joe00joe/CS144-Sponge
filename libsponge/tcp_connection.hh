@@ -21,12 +21,23 @@ class TCPConnection {
     //! in case the remote TCPConnection doesn't know we've received its whole stream?
     bool _linger_after_streams_finish{true};
 
+
+    bool _active{true};
+    size_t _time{0};
+    size_t _time_last_segment_received{0};
+
+    void attach_with_win_ack();
+    void send_rst_segment();
+
   public:
     //! \name "Input" interface for the writer
     //!@{
 
     //! \brief Initiate a connection by sending a SYN segment
     void connect();
+
+
+    
 
     //! \brief Write data to the outbound byte stream, and send it over TCP if possible
     //! \returns the number of bytes from `data` that were actually written.
