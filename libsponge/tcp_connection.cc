@@ -21,6 +21,8 @@ size_t TCPConnection::unassembled_bytes() const { return _receiver.unassembled_b
 size_t TCPConnection::time_since_last_segment_received() const { return _time - _time_last_segment_received; }
 
 void TCPConnection::segment_received(const TCPSegment &seg) { 
+
+   //std::cerr << "recv segment's header: " << seg.header().to_string()<< endl; 
    _time_last_segment_received = _time;
    const TCPHeader& header  = seg.header();
    if(header.rst) {
@@ -62,9 +64,12 @@ void TCPConnection::segment_received(const TCPSegment &seg) {
           _active = false; //LAST_ACK --> ClOSED
     }
 
-    if(state() == TCPState{TCPState::State::ESTABLISHED}){
-      _sender.fill_window();
-    }
+    // if(state() == TCPState{TCPState::State::ESTABLISHED}){
+    //   _sender.fill_window();
+    // }
+       if(TCPState::state_summary(_sender) == TCPSenderStateSummary::SYN_ACKED){
+         _sender.fill_window();
+       }
    }   
    attach_with_win_ack();      
 
@@ -149,6 +154,7 @@ void TCPConnection::connect() {
          header.ack = true;
          header.ackno = _receiver.ackno().value();
        }
+       //std::cerr << "sent segment's header: " << seg.header().to_string()<< endl; 
        _segments_out.push(seg);
        _sender.segments_out().pop();
     }

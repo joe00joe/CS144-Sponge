@@ -147,7 +147,7 @@ unsigned int TCPSender::consecutive_retransmissions() const { return _consecutiv
 
 void TCPSender::send_empty_segment() {
      TCPSegment empty_seg;
-     auto header = empty_seg.header();
+     TCPHeader&  header = empty_seg.header();
      header.seqno = wrap(_next_seqno, _isn);
      _segments_out.push(empty_seg);
 }
