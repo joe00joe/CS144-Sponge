@@ -29,14 +29,44 @@ void Router::add_route(const uint32_t route_prefix,
     cerr << "DEBUG: adding route " << Address::from_ipv4_numeric(route_prefix).ip() << "/" << int(prefix_length)
          << " => " << (next_hop.has_value() ? next_hop->ip() : "(direct)") << " on interface " << interface_num << "\n";
 
-    DUMMY_CODE(route_prefix, prefix_length, next_hop, interface_num);
-    // Your code here.
+    _route_table.push_back({route_prefix, prefix_length, next_hop, interface_num}) ;   
+}
+
+uint32_t safe_right_shift(uint32_t x, uint8_t shift) {
+    // 确保移位数在有效范围内（0 ~ 31）
+    if (shift >= 32) {
+        return 0;
+    }
+    return x >> shift;
 }
 
 //! \param[in] dgram The datagram to be routed
 void Router::route_one_datagram(InternetDatagram &dgram) {
-    DUMMY_CODE(dgram);
     // Your code here.
+    IPv4Header& dgram_head = dgram.header();
+    
+    uint32_t dst_ip = dgram.header().dst;
+    int  max_match_len = -1;
+    route_entry match_route{};
+    for(auto entry : _route_table){
+        uint8_t prefix_len = entry.prefix_length;
+        if(prefix_len > max_match_len &&
+         safe_right_shift(dst_ip, 32 - prefix_len) 
+         == safe_right_shift(entry.route_prefix, 32 - prefix_len) ){
+            max_match_len =  prefix_len;
+            match_route = entry;
+         } 
+    }
+    
+    if(max_match_len == -1 || dgram_head.ttl <= 1) return;
+    dgram_head.ttl--;
+    
+    AsyncNetworkInterface& send_interface =  interface(match_route.interface_num);
+    
+    auto optional_next_hop = match_route.next_hop;
+    Address next_hop  = optional_next_hop.has_value() ? optional_next_hop.value() : Address::from_ipv4_numeric(dst_ip);
+    send_interface.send_datagram(dgram, next_hop );
+    
 }
 
 void Router::route() {
