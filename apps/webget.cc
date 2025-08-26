@@ -1,4 +1,5 @@
-#include "socket.hh"
+
+#include "tcp_sponge_socket.hh"
 #include "util.hh"
 
 #include <cstdlib>
@@ -9,7 +10,7 @@ using namespace std;
 void get_URL(const string &host, const string &path) {
     
     // Your code here.
-    TCPSocket client;
+    FullStackSocket client;
     Address server_addr(host, "http");
     client.connect(server_addr);
 
@@ -26,6 +27,7 @@ void get_URL(const string &host, const string &path) {
         client.read(buffer);
         cout << buffer;
     }
+    client.wait_until_closed();
     // You will need to connect to the "http" service on
     // the computer whose name is in the "host" string,
     // then request the URL path given in the "path" string.

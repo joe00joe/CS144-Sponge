@@ -7,6 +7,17 @@
 
 #include <optional>
 #include <queue>
+#include <tuple>
+#include <map>
+struct  ip_mac_mapping
+{
+  uint32_t ip;
+  EthernetAddress mac;
+  size_t expire;
+};
+
+
+
 
 //! \brief A "network interface" that connects IP (the internet layer, or network layer)
 //! with Ethernet (the network access layer, or link layer).
@@ -39,6 +50,12 @@ class NetworkInterface {
 
     //! outbound queue of Ethernet frames that the NetworkInterface wants sent
     std::queue<EthernetFrame> _frames_out{};
+
+
+    std::map<uint32_t, ip_mac_mapping> _arp_table{};
+    std::map<uint32_t, std::pair<std::queue<InternetDatagram>, size_t>> _waiting_ip_packets{};
+    
+
 
   public:
     //! \brief Construct a network interface with given Ethernet (network-access-layer) and IP (internet-layer) addresses
